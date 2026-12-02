@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Client Visit Log</title>
+<meta name="theme-color" content="#1c3f9e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* Layout: native-style app. Solid top app bar, scrolling content, bottom navigation (Visit / Report), amber floating Add button, full-screen client form with a bottom action bar. */
+:root {
+  --bg: #f2f4f9;
+  --surface: #ffffff;
+  --ink: #121826;
+  --muted: #586174;
+  --line: #dce1ec;
+  --primary: #17407a;
+  --on-primary: #ffffff;
+  --primary-soft: #e1eaf8;
+  --on-soft: #10305e;
+  --accent: #f5a524;
+  --on-accent: #241600;
+  --bar: #1c3f9e;
+  --bar-ink: #ffffff;
+  --good: #17703f; --good-bg: #dcf1e5;
+  --warn: #9a4d05; --warn-bg: #fdeacb;
+  --danger: #ba1a1a; --danger-bg: #fde3e1;
+  --shadow: 0 1px 2px rgba(18, 24, 38, .08), 0 2px 8px rgba(18, 24, 38, .06);
+  --shadow-up: 0 -2px 10px rgba(18, 24, 38, .08);
+  --shadow-fab: 0 4px 14px rgba(18, 24, 38, .3);
+  --paper: #ffffff; --paper-ink: #000000; --paper-grey: #eeeeee;
+  --bar-grad: linear-gradient(135deg, #1c3f9e 0%, #1565c0 45%, #0e8a8f 100%);
+  --primary-grad: linear-gradient(135deg, #2a52c4, #1a78cf);
+  --accent-grad: linear-gradient(135deg, #ffb931, #ff7a1a);
+  --av-s: 85%; --av-l: 92%; --av-fg-l: 26%; --tint-s: 90%; --tint-l: 95%;
+  --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1320; --surface: #161f32; --ink: #e8edf6; --muted: #9ba7bc; --line: #263149;
+    --primary: #9dbcf0; --on-primary: #0a1b36; --primary-soft: #22324f; --on-soft: #cfe0fb;
+    --accent: #f7b84b; --on-accent: #2a1b00; --bar: #14224a; --bar-ink: #e8edf6;
+    --good: #6fd29a; --good-bg: #1b3a2a; --warn: #f0b062; --warn-bg: #3d2d12;
+    --danger: #ff9187; --danger-bg: #442220; --bar-grad: linear-gradient(135deg, #14224a 0%, #0f3a6e 50%, #0b5560 100%); --primary-grad: linear-gradient(135deg, #8db0f4, #62b8ea); --accent-grad: linear-gradient(135deg, #ffc84f, #ff8f33); --av-s: 50%; --av-l: 26%; --av-fg-l: 84%; --tint-s: 55%; --tint-l: 22%;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-up: 0 -2px 10px rgba(0, 0, 0, .35); --shadow-fab: 0 4px 14px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1320; --surface: #161f32; --ink: #e8edf6; --muted: #9ba7bc; --line: #263149;
+  --primary: #9dbcf0; --on-primary: #0a1b36; --primary-soft: #22324f; --on-soft: #cfe0fb;
+  --accent: #f7b84b; --on-accent: #2a1b00; --bar: #14224a; --bar-ink: #e8edf6;
+  --good: #6fd29a; --good-bg: #1b3a2a; --warn: #f0b062; --warn-bg: #3d2d12;
+  --danger: #ff9187; --danger-bg: #442220; --bar-grad: linear-gradient(135deg, #14224a 0%, #0f3a6e 50%, #0b5560 100%); --primary-grad: linear-gradient(135deg, #8db0f4, #62b8ea); --accent-grad: linear-gradient(135deg, #ffc84f, #ff8f33); --av-s: 50%; --av-l: 26%; --av-fg-l: 84%; --tint-s: 55%; --tint-l: 22%;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-up: 0 -2px 10px rgba(0, 0, 0, .35); --shadow-fab: 0 4px 14px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bar); z-index: 40; }
+
+/* top app bar */
+.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; overflow: hidden; background: var(--bar-grad), var(--bar); color: var(--bar-ink); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.appbar::before, .appbar::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+.appbar::before { width: 150px; height: 150px; right: -40px; top: -70px; background: rgba(255, 255, 255, .10); }
+.appbar::after { width: 90px; height: 90px; right: 70px; bottom: -55px; background: rgba(255, 185, 49, .28); }
+.appbar .wrap { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; min-height: 64px; }
+.appbar .wrap.has-back { padding-left: max(4px, env(safe-area-inset-left, 0px)); }
+.appbar h1 { font-size: 19px; font-weight: 600; margin: 0; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appbar .sub { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: .82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appbar-text { min-width: 0; flex: 1; padding-block: 8px; }
+.icon-btn { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: transparent; color: inherit; display: grid; place-items: center; }
+.icon-btn:active { background: rgba(255, 255, 255, .18); }
+.icon-btn svg { width: 24px; height: 24px; }
+
+main { padding-block: 16px 190px; display: grid; gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+h2 { font-size: 19px; margin: 0; font-weight: 600; }
+.muted { color: var(--muted); font-size: 14px; }
+.eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+/* fields */
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+.req::after { content: " *"; color: var(--danger); }
+input[type=text], input[type=tel], input[type=date], textarea {
+  width: 100%; background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 52px; color: var(--ink);
+}
+textarea { resize: vertical; min-height: 80px; }
+input:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+.field { display: grid; min-width: 0; }
+.field + .field { margin-top: 16px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 > * { min-width: 0; }
+.row2 .field + .field { margin-top: 0; }
+.row2 + .field { margin-top: 16px; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } .row2 .field + .field { margin-top: 16px; } }
+.err { color: var(--danger); font-size: 13px; margin-top: 6px; font-weight: 500; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 500; min-height: 38px; text-align: left; color: var(--ink); }
+.chip:active { background: var(--primary-soft); }
+.chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--on-soft); }
+.chip.on::before { content: "\2713\00a0"; font-weight: 700; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 1.5px solid transparent; background: var(--primary-grad); color: var(--on-primary); font-weight: 600; font-size: 15px; letter-spacing: .02em; box-shadow: 0 4px 12px rgba(26, 90, 200, .32); transition: transform .08s, filter .15s; }
+.btn:active { transform: scale(.97); filter: brightness(.92); }
+.btn.tonal { background: var(--primary-soft); color: var(--on-soft); box-shadow: none; }
+.btn.outline { background: transparent; color: var(--primary); border-color: var(--primary); box-shadow: none; }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); box-shadow: none; }
+.btn.danger.solid { background: var(--danger); color: #fff; }
+.btn.small { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btnrow { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* branches */
+.branches { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.branches::-webkit-scrollbar { display: none; }
+.bchip { flex: none; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 14px; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--ink); text-transform: uppercase; }
+.bchip { --h: 225; }
+.bchip[aria-pressed="true"] { border-color: hsl(var(--h) 75% 52%); background: hsl(var(--h) var(--av-s) var(--av-l)); color: hsl(var(--h) 65% var(--av-fg-l)); }
+.bchip[aria-pressed="true"]::before { content: "\2713"; font-weight: 700; }
+.bchip .n { font-size: 12px; font-weight: 500; opacity: .75; }
+.bchip.add { border-style: dashed; color: var(--primary); text-transform: none; }
+
+.bhead { display: grid; gap: 14px; --h: 225; border-top: 6px solid hsl(var(--h) 75% 52%); background-image: linear-gradient(180deg, hsl(var(--h) var(--tint-s) var(--tint-l)), transparent 140px); }
+.bhead-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.bhead-top h2 { text-transform: uppercase; font-size: 22px; color: hsl(var(--h) 65% var(--av-fg-l)); }
+.meter { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.meter i { height: 8px; border-radius: 4px; background: var(--line); }
+.meter i.f { background: linear-gradient(90deg, hsl(var(--h) 80% 55%), hsl(calc(var(--h) + 30) 85% 55%)); }
+.meter.done i.f { background: var(--good); }
+.count { font-size: 14px; font-weight: 500; color: var(--muted); }
+
+.list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.item { --h: 225; border-left: 6px solid hsl(var(--h) 75% 55%); width: 100%; text-align: left; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; min-height: 72px; box-shadow: var(--shadow); }
+.item:active { background: var(--primary-soft); }
+.item .sl { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--h) var(--av-s) var(--av-l)); color: hsl(var(--h) 65% var(--av-fg-l)); font-weight: 800; font-size: 16px; }
+.item .co { font-weight: 600; text-transform: uppercase; overflow-wrap: anywhere; }
+.item .sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.good { background: var(--good-bg); color: var(--good); border: 1px solid currentColor; }
+.pill.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; }
+.pill.none { background: var(--bg); color: var(--muted); }
+
+/* bottom navigation, FAB, action bar */
+.bottomnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow-up); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.bottomnav-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; }
+.navbtn { background: none; border: 0; padding: 10px 4px 12px; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); min-height: 68px; }
+.navbtn .pillbg { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background .15s; }
+.navbtn svg { width: 24px; height: 24px; }
+.navbtn[aria-current="page"] { color: var(--ink); }
+.navbtn[aria-current="page"] .pillbg { background: var(--primary-grad); color: var(--on-primary); box-shadow: 0 3px 10px rgba(26, 90, 200, .3); }
+.fab { position: fixed; z-index: 25; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(68px + 16px + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 10px; min-height: 58px; padding: 0 22px 0 18px; border-radius: 18px; border: 0; background: var(--accent-grad); color: var(--on-accent); font-weight: 700; font-size: 16px; box-shadow: 0 6px 18px rgba(255, 122, 26, .45); }
+.fab:active { transform: scale(.96); }
+.fab svg { width: 24px; height: 24px; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow-up); padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.dock-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; }
+.dock-in .btn { flex: 1; min-height: 52px; }
+.dock-in .btn.main { flex: 2; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: linear-gradient(135deg, #2f5bd8, #1a8bd0); color: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 3px 10px rgba(26, 90, 200, .25); }
+.stat:nth-child(2) { background: linear-gradient(135deg, #12b072, #0b8060); box-shadow: 0 3px 10px rgba(11, 128, 96, .25); }
+.stat:nth-child(3) { background: linear-gradient(135deg, #ffa21f, #f4511e); box-shadow: 0 3px 10px rgba(244, 81, 30, .25); }
+.stat b { display: block; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.stat span { font-size: 12px; font-weight: 500; }
+
+/* report preview: black on white like the printed sheet in both themes */
+.sheet { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: hidden; box-shadow: var(--shadow); }
+.sheet-scroll { overflow-x: auto; }
+table.paper { min-width: 1300px; width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--paper); color: var(--paper-ink); font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 15px; line-height: 1.25; text-align: center; }
+table.paper td { border: 1px solid var(--paper-ink); padding: 6px 8px; text-align: center; vertical-align: middle; white-space: pre-line; overflow-wrap: anywhere; }
+table.paper td.p-top { font-family: Arial, Helvetica, sans-serif; font-size: 13px; padding: 22px 8px; }
+table.paper td.p-branch { background: var(--paper-grey); font-size: 16px; padding: 24px 8px; }
+table.paper tr.p-cols td { font-size: 15px; padding: 14px 4px; }
+table.paper tr.p-blank td { height: 52px; }
+table.paper td:first-child { padding-left: 2px; padding-right: 2px; overflow-wrap: normal; }
+.p-in { position: sticky; left: 0; width: min(calc(100vw - 34px), 686px); max-width: 100%; }
+
+.hero { position: relative; overflow: hidden; border-radius: 20px; padding: 22px 20px; color: #fff; background: linear-gradient(135deg, #1c3f9e 0%, #1565c0 50%, #0e8a8f 100%); box-shadow: 0 8px 22px rgba(21, 101, 192, .35); }
+.hero::before { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -50px; top: -60px; background: rgba(255, 255, 255, .12); }
+.hero::after { content: ""; position: absolute; width: 110px; height: 110px; border-radius: 50%; right: 60px; bottom: -60px; background: rgba(255, 185, 49, .4); }
+.hero h2 { position: relative; z-index: 1; font-size: 24px; line-height: 1.2; margin-bottom: 6px; }
+.hero p { position: relative; z-index: 1; margin: 0; opacity: .92; max-width: 30ch; }
+.exportbox { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg); border: 1px dashed var(--line); }
+.exportbox.ready { background: var(--good-bg); border: 1px solid var(--good); }
+.eyebrow.ok { color: var(--good); }
+.brlist { display: grid; gap: 8px; }
+.brrow { --h: 225; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 6px solid hsl(var(--h) 75% 55%); background: var(--surface); }
+.brinfo { display: grid; min-width: 0; }
+.brinfo b { text-transform: uppercase; overflow-wrap: anywhere; }
+.brinfo span { font-size: 13px; color: var(--muted); }
+.empty { text-align: center; padding: 32px 16px; display: grid; gap: 8px; justify-items: center; }
+.confirm { background: var(--danger-bg); color: var(--ink); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 60; max-width: calc(100% - 32px); box-shadow: var(--shadow-fab); }
+.hide-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.ai-row .muted { font-size: 13px; flex: 1 1 200px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+
+
+
+<header class="appbar">
+  <div class="wrap" id="barWrap">
+    <button class="icon-btn" id="backBtn" data-act="back" aria-label="Back" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="appbar-text"><h1 id="barTitle">Client Visit Log</h1><div class="sub" id="barSub"></div></div>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+<div id="dockHost"></div>
+<nav class="bottomnav" id="nav" aria-label="Main">
+  <div class="bottomnav-in">
+    <button class="navbtn" id="tabVisit" data-act="tab" data-tab="visit"><span class="pillbg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/></svg></span>Visit</button>
+    <button class="navbtn" id="tabReport" data-act="tab" data-tab="report"><span class="pillbg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg></span>Report</button>
+  </div>
+</nav>
+<div id="toastHost" aria-live="polite"></div>
+<script src="exceljs.min.js"></script>
+<script>window.ExcelJS||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"><\/script>')</script>
+<script>
+if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+</script>
+
+<script>
+(function () {
+  var KEY = "client-visit-log-v1";
+  var TARGET = 10;
+  var PRESETS = {
+    material: ["AUTO PARTS", "AGRICULTURE EQUIPMENTS", "ELECTRICALS", "ELECTRONICS", "MEDICINE", "STATIONERY GOODS", "GARMENTS", "MACHINERY ITEMS", "GENERAL ITEMS", "SPORTS ITEMS"],
+    inbound: ["ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL", "NORTH INDIA TRANSPORT : VRL, LOCAL", "GUJARAT TRANSPORT : VRL", "DELHI, BENGALORE TRANSPORT : VRL", "MUMBAI, DELHI TRANSPORT : VRL, LOCAL"],
+    outbound: ["RETAILS", "LOCAL", "NIL", "ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL"],
+    remarks: ["SATISFIED WITH OUR SERVICE", "SATISFIED WITH OUR SERVICE AND EXPLAINED ABOUT OUR SERVICE THAT DELIVERED THE MATERIAL AT THE PARTY END WITHOUT ANY DAMAGE AND SHORTAGE.", "PARTY SATISFIED WITH OUR SERVICE", "RATE ISSUES & DELAY SERVICES ISSUES OTHERWISE HAPPY", "PARTY HAS ISSUES REGARDING RATE"]
+  };
+  var ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var ICON_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  var HUES = [225, 175, 28, 330, 265, 145, 200, 5];
+  function hueOf(i) { return HUES[(i < 0 ? 0 : i) % HUES.length]; }
+  function c(company, party, phone, material, inbound, outbound, remarks) {
+    return { id: uid(), company: company, party: party, phone: phone, material: material, inbound: inbound, outbound: outbound, remarks: remarks };
+  }
+  var SAMPLE = {
+    route: "GANGAVATI & BAGALKOT",
+    branches: [{ id: "b1", name: "KUSHTAGI", date: "", clients: [
+      c("LIMBRA AUTOMOBILES", "", "9535547276", "AUTO PARTS", PRESETS.inbound[0], PRESETS.outbound[3], PRESETS.remarks[1]),
+      c("SRI SANGAMESHWAR AUTOMOBILES", "HANAMAGOUDA", "9448337082", "AUTO PARTS", "PUNJAB, DELHI TRANSPORT : VRL, LOCAL", "RETAILS", PRESETS.remarks[0]),
+      c("SHRI LAKSHMI AGRO", "", "9483870848", "AGRICULTURE EQUIPMENTS", PRESETS.inbound[0], PRESETS.outbound[3], PRESETS.remarks[0])
+    ] }]
+  };
+
+  function today() { var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+  function fmtDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? m[3] + "." + m[2] + "." + m[1] : ""; }
+  function load() { try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+  function norm(o) {
+    o = o && typeof o === "object" ? o : {};
+    var out = { route: String(o.route || ""), date: o.date || today(), auditor: String(o.auditor || ""), auditorPhone: String(o.auditorPhone || ""), branches: Array.isArray(o.branches) ? o.branches : [], current: o.current || null };
+    out.branches.forEach(function (b) { b.date = b.date || today(); b.clients = b.clients || []; });
+    if (!out.current && out.branches[0]) out.current = out.branches[0].id;
+    return out;
+  }
+  var state = norm(load());
+  var storageOk = true;
+  var ui = { tab: "visit", editing: null, draft: null, errors: {}, addingBranch: false, renaming: false, confirm: null, resetting: false, pushed: false };
+  var downloads = null, sampleApi = null;
+  var app = document.getElementById("app");
+  var dockHost = document.getElementById("dockHost");
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+  function up(s) { return String(s || "").replace(/\s+/g, " ").trim().toUpperCase(); }
+  function branch() { return state.branches.find(function (b) { return b.id === state.current; }) || state.branches[0] || null; }
+  function partyLine(cl) { return [cl.party, cl.phone].filter(Boolean).join(" "); }
+  function isIssue(cl) { return /ISSUE|DELAY|COMPLAIN/.test(cl.remarks || ""); }
+  function toast(msg) {
+    var h = document.getElementById("toastHost");
+    h.innerHTML = '<div class="toast">' + esc(msg) + "</div>";
+    clearTimeout(toast.t); toast.t = setTimeout(function () { h.innerHTML = ""; }, 3200);
+  }
+
+  /* ---------- rendering ---------- */
+  function render() {
+    var back = document.getElementById("backBtn"), nav = document.getElementById("nav");
+    var tv = document.getElementById("tabVisit"), tr = document.getElementById("tabReport");
+    nav.hidden = !!ui.editing; back.hidden = !ui.editing;
+    document.getElementById("barWrap").classList.toggle("has-back", !!ui.editing);
+    if (ui.editing) {
+      var b = branch(), d = ui.draft;
+      var idx = d.id ? b.clients.findIndex(function (x) { return x.id === d.id; }) + 1 : b.clients.length + 1;
+      document.getElementById("barTitle").textContent = (d.id ? "Edit client " : "New client ") + idx + " of " + TARGET;
+      document.getElementById("barSub").textContent = b.name;
+      renderForm(); return;
+    }
+    document.getElementById("barTitle").textContent = ui.tab === "report" ? "Report" : "Client Visit Log";
+    document.getElementById("barSub").textContent = state.route || "Internal audit";
+    if (ui.tab === "visit") { tv.setAttribute("aria-current", "page"); tr.removeAttribute("aria-current"); } else { tr.setAttribute("aria-current", "page"); tv.removeAttribute("aria-current"); }
+    if (ui.tab === "report") renderReport(); else renderVisit();
+  }
+
+  function renderVisit() {
+    dockHost.innerHTML = "";
+    var html = "";
+    if (!storageOk) html += '<div class="card" style="border-color:var(--warn)"><b>This device is not saving your entries.</b><div class="muted">Keep the app open and use Download backup on the Report tab.</div></div>';
+    if (!state.branches.length) {
+      html += '<section class="card"><div class="eyebrow">New audit</div><h2 style="margin:4px 0 16px">Start a route</h2>' +
+        '<div class="field"><label class="req" for="routeIn">Route name</label><input type="text" id="routeIn" autocomplete="off" autocapitalize="characters" placeholder="e.g. GANGAVATI &amp; BAGALKOT" value="' + esc(state.route) + '"></div>' +
+        '<div class="row2" style="margin-top:16px"><div class="field"><label for="audIn">Your name (internal auditor)</label><input type="text" id="audIn" autocomplete="off" autocapitalize="characters" value="' + esc(state.auditor) + '"></div><div class="field"><label for="audPhoneIn">Your phone</label><input type="tel" id="audPhoneIn" inputmode="numeric" autocomplete="off" value="' + esc(state.auditorPhone) + '"></div></div>' +
+        '<div class="row2" style="margin-top:16px"><div class="field"><label class="req" for="branchIn">First branch</label><input type="text" id="branchIn" autocomplete="off" autocapitalize="characters" placeholder="e.g. KUSHTAGI"></div><div class="field"><label for="branchDateIn">Visit date</label><input type="date" id="branchDateIn" value="' + today() + '"></div></div>' +
+        (ui.errors.setup ? '<div class="err">' + esc(ui.errors.setup) + "</div>" : "") +
+        '<div class="btnrow" style="margin-top:20px"><button class="btn" data-act="start">Start visiting</button><button class="btn tonal" data-act="sample">Try sample route</button></div>' +
+        '<p class="muted" style="margin:14px 0 0">The sample fills a few rows from a real visit sheet so you can see the report. Remove it from Report, Start new route.</p></section>';
+      app.innerHTML = html; return;
+    }
+    var b = branch();
+    html += '<div class="branches" role="group" aria-label="Branches">';
+    state.branches.forEach(function (x, bi) {
+      html += '<button class="bchip" style="--h:' + hueOf(bi) + '" data-act="pick" data-id="' + x.id + '" aria-pressed="' + (x.id === b.id) + '"><span>' + esc(x.name) + '</span><span class="n">' + x.clients.length + "/" + TARGET + "</span></button>";
+    });
+    html += '<button class="bchip add" data-act="addbranch">+ Branch</button></div>';
+
+    if (ui.addingBranch) {
+      html += '<section class="card"><div class="row2"><div class="field"><label for="newBranch">New branch name</label><input type="text" id="newBranch" autocomplete="off" autocapitalize="characters" placeholder="e.g. MASKI"></div><div class="field"><label for="newBranchDate">Visit date</label><input type="date" id="newBranchDate" value="' + today() + '"></div></div><div class="btnrow" style="margin-top:16px"><button class="btn" data-act="savebranch">Add branch</button><button class="btn tonal" data-act="cancelbranch">Cancel</button></div></section>';
+    }
+
+    var n = b.clients.length;
+    html += '<section class="card bhead" style="--h:' + hueOf(state.branches.indexOf(b)) + '"><div class="bhead-top"><div style="min-width:0"><div class="eyebrow">Branch</div>';
+    if (ui.renaming) {
+      html += '<div class="field" style="margin-top:6px"><label for="renameIn" class="hide-file">Branch name</label><input type="text" id="renameIn" autocapitalize="characters" value="' + esc(b.name) + '"></div></div></div><div class="btnrow"><button class="btn small" data-act="saverename">Save name</button><button class="btn small tonal" data-act="cancelrename">Cancel</button></div>';
+    } else {
+      html += "<h2>" + esc(b.name) + '</h2></div><div class="btnrow"><button class="btn small tonal" data-act="rename">Rename</button></div></div>';
+    }
+    html += '<div class="field"><label for="branchDate">Visit date</label><input type="date" id="branchDate" value="' + esc(b.date) + '"></div>';
+    html += '<div class="meter' + (n >= TARGET ? " done" : "") + '" aria-hidden="true">';
+    for (var i = 0; i < TARGET; i++) html += '<i class="' + (i < n ? "f" : "") + '"></i>';
+    html += '</div><div class="count">' + n + " of " + TARGET + " clients met" + (n >= TARGET ? " · target reached" : "") + "</div>";
+    html += '<div class="exportbox' + (n >= TARGET ? " ready" : "") + '">' + (n >= TARGET ? '<div class="eyebrow ok">Branch complete. Download the report and send it.</div>' : "") +
+      '<div class="btnrow"><button class="btn small" data-act="xlsx" data-b="' + b.id + '"' + (n ? "" : " disabled") + ">" + ICON_DOWN + 'This branch report</button><button class="btn small outline" data-act="xlsx" data-b="all"' + (n ? "" : " disabled") + ">Finish route: full report</button></div></div>";
+    if (ui.confirm === "branch") {
+      html += '<div class="confirm"><div>Remove ' + esc(b.name) + " and its " + n + ' clients?</div><div class="btnrow"><button class="btn small danger solid" data-act="delbranch">Remove</button><button class="btn small tonal" data-act="nocfm">Keep</button></div></div>';
+    } else if (!ui.renaming) {
+      html += '<div><button class="btn small danger" data-act="cfmbranch">Remove branch</button></div>';
+    }
+    html += "</section>";
+
+    if (!n) {
+      html += '<div class="card empty"><h2>No clients yet</h2><div class="muted">Tap “Add client” when you sit down with the first party.</div></div>';
+    } else {
+      html += '<ul class="list">';
+      b.clients.forEach(function (cl, idx) {
+        var pill = cl.remarks ? (isIssue(cl) ? '<span class="pill warn">Issue</span>' : '<span class="pill good">Satisfied</span>') : '<span class="pill none">No remark</span>';
+        var sub = [partyLine(cl), cl.material].filter(Boolean).join(" · ");
+        html += '<li><button class="item" style="--h:' + hueOf(idx) + '" data-act="edit" data-id="' + cl.id + '"><span class="sl">' + (idx + 1) + '</span><span style="min-width:0"><div class="co">' + esc(cl.company) + '</div><div class="sub">' + esc(sub || "Tap to add details") + "</div></span>" + pill + "</button></li>";
+      });
+      html += "</ul>";
+    }
+    app.innerHTML = html;
+    dockHost.innerHTML = '<button class="fab" data-act="add">' + ICON_PLUS + "Add client " + (n + 1) + "</button>";
+    if (ui.addingBranch) { var el = document.getElementById("newBranch"); if (el) el.focus(); }
+    if (ui.renaming) { var r = document.getElementById("renameIn"); if (r) r.focus(); }
+  }
+
+  function chipValues(kind) {
+    var seen = {}, out = [], used = [];
+    state.branches.forEach(function (b) { b.clients.forEach(function (cl) { if (cl[kind]) used.push(cl[kind]); }); });
+    PRESETS[kind].concat(used).forEach(function (v) { var k = up(v); if (k && !seen[k]) { seen[k] = 1; out.push(k); } });
+    return out;
+  }
+  function chipsHtml(kind) {
+    return '<div class="chips" data-kind="' + kind + '">' + chipValues(kind).map(function (v) {
+      return '<button type="button" class="chip' + (up(ui.draft[kind]) === v ? " on" : "") + '" data-act="chip" data-kind="' + kind + '" data-v="' + esc(v) + '">' + esc(v) + "</button>";
+    }).join("") + "</div>";
+  }
+  function aiRowHtml() {
+    if (!sampleApi) return "";
+    return '<div class="ai-row"><button type="button" class="btn small outline" id="aiBtn" data-act="improve">Improve wording</button><button type="button" class="btn small tonal" id="undoBtn" data-act="undoai" hidden>Undo</button><span class="muted" id="aiMsg">Type a short note, then tap to turn it into a proper sentence.</span></div>';
+  }
+
+  function renderForm() {
+    var d = ui.draft, e = ui.errors;
+    var html = '<section class="card">' +
+      '<div class="field"><label class="req" for="f-company">Company name</label><input type="text" id="f-company" data-f="company" autocomplete="off" autocapitalize="characters" value="' + esc(d.company) + '">' + (e.company ? '<div class="err">' + esc(e.company) + "</div>" : "") + "</div>" +
+      '<div class="row2" style="margin-top:16px"><div class="field"><label for="f-party">Party name</label><input type="text" id="f-party" data-f="party" autocomplete="off" autocapitalize="characters" value="' + esc(d.party) + '"></div>' +
+      '<div class="field"><label for="f-phone">Contact no</label><input type="tel" id="f-phone" data-f="phone" inputmode="numeric" autocomplete="off" value="' + esc(d.phone) + '">' + (e.phone ? '<div class="err">' + esc(e.phone) + "</div>" : "") + "</div></div>" +
+      '<div class="field"><label for="f-material">Material</label><input type="text" id="f-material" data-f="material" autocomplete="off" autocapitalize="characters" value="' + esc(d.material) + '">' + chipsHtml("material") + "</div>" +
+      '<div class="field"><label for="f-inbound">Inbound</label><textarea id="f-inbound" data-f="inbound" autocapitalize="characters">' + esc(d.inbound) + "</textarea>" + chipsHtml("inbound") + "</div>" +
+      '<div class="field"><label for="f-outbound">Outbound</label><textarea id="f-outbound" data-f="outbound" autocapitalize="characters">' + esc(d.outbound) + "</textarea>" + chipsHtml("outbound") + "</div>" +
+      '<div class="field"><label for="f-remarks">Remarks</label><textarea id="f-remarks" data-f="remarks" autocapitalize="characters">' + esc(d.remarks) + "</textarea>" + aiRowHtml() + chipsHtml("remarks") + "</div>" +
+      "</section>";
+    if (d.id) {
+      html += ui.confirm === "client"
+        ? '<div class="confirm"><div>Delete this client entry?</div><div class="btnrow"><button class="btn small danger solid" data-act="delclient">Delete</button><button class="btn small tonal" data-act="nocfm">Keep</button></div></div>'
+        : '<div><button class="btn small danger" data-act="cfmclient">Delete this client</button></div>';
+    }
+    app.innerHTML = html;
+    dockHost.innerHTML = d.id
+      ? '<div class="dock"><div class="dock-in"><button class="btn main" data-act="saveclient" data-next="0">' + ICON_CHECK + "Save changes</button></div></div>"
+      : '<div class="dock"><div class="dock-in"><button class="btn tonal" data-act="saveclient" data-next="0">Save</button><button class="btn main" data-act="saveclient" data-next="1">Save &amp; next ' + ICON_PLUS + "</button></div></div>";
+    if (!d.id && !d.company && !ui.noFocus) { var f = document.getElementById("f-company"); if (f) f.focus(); }
+  }
+
+  /* ---------- report (same layout as the audit sheet) ---------- */
+  var COLCM = [2.593, 11.218, 9.499, 7.25, 9.472, 9.049, 20.294];
+  var CAP = [4, 20, 17, 12, 17, 16, 36];
+  var HEAD2 = ["SL.\nNO", "COMPANY NAME", "PARTY NAME &\nCONTACT NO", "MATERIAL", "INBOUND", "OUTBOUND", "REMARKS"];
+  function sp(n) { return new Array(n + 1).join(" "); }
+  function topLines() {
+    return ["ROUTE NAME :  " + state.route + sp(12) + "DATE :  " + fmtDate(state.date),
+      "INTERNAL AUDITOR :" + (state.auditor || "") + (state.auditorPhone ? "(" + state.auditorPhone + ")" : "")];
+  }
+  function branchLine(b) { return "BRANCH   :  " + b.name + sp(12) + "DATE :  " + fmtDate(b.date); }
+  function contactOf(cl) { return cl.party && cl.phone ? cl.party + "\n" + cl.phone : (cl.party || cl.phone || ""); }
+  function rowsFor(b) {
+    var rows = b.clients.map(function (cl, i) { return [i + 1, cl.company, contactOf(cl), cl.material, cl.inbound, cl.outbound, cl.remarks]; });
+    while (rows.length < TARGET) rows.push(["", "", "", "", "", "", ""]);
+    return rows;
+  }
+  function paperHtml(list) {
+    list = list || state.branches;
+    var tot = COLCM.reduce(function (a, b) { return a + b; }, 0);
+    var h = '<div class="sheet"><div class="sheet-scroll"><table class="paper"><colgroup>' +
+      COLCM.map(function (w) { return '<col style="width:' + (w / tot * 100).toFixed(2) + '%">'; }).join("") + "</colgroup><tbody>";
+    var t = topLines();
+    h += '<tr><td colspan="7" class="p-top"><div class="p-in">' + esc(t[0]) + "<br>" + esc(t[1]) + "</div></td></tr>";
+    list.forEach(function (b, bi) {
+      h += '<tr><td colspan="7" class="p-branch"><div class="p-in">' + esc(branchLine(b)) + "</div></td></tr>";
+      if (bi === 0) h += '<tr class="p-cols">' + HEAD2.map(function (x) { return "<td>" + esc(x) + "</td>"; }).join("") + "</tr>";
+      rowsFor(b).forEach(function (r) {
+        h += '<tr class="' + (r[0] === "" ? "p-blank" : "") + '">' + r.map(function (v) { return "<td>" + esc(v) + "</td>"; }).join("") + "</tr>";
+      });
+    });
+    return h + "</tbody></table></div></div>";
+  }
+  function branchRowsHtml() {
+    return '<div class="brlist">' + state.branches.map(function (b, i) {
+      var dis = b.clients.length ? "" : " disabled";
+      return '<div class="brrow" style="--h:' + hueOf(i) + '"><div class="brinfo"><b>' + esc(b.name) + "</b><span>" + b.clients.length + "/" + TARGET + " clients · " + esc(fmtDate(b.date)) + '</span></div><div class="btnrow"><button class="btn small" data-act="xlsx" data-b="' + b.id + '"' + dis + ">Excel</button>" +
+        '<button class="btn small outline" data-act="csv" data-b="' + b.id + '"' + dis + ">CSV</button></div></div>";
+    }).join("") + "</div>";
+  }
+  function renderReport() {
+    var total = 0, issues = 0;
+    state.branches.forEach(function (b) { total += b.clients.length; b.clients.forEach(function (cl) { if (isIssue(cl)) issues++; }); });
+    var html = '<section class="card"><div class="eyebrow">Report heading</div><h2 style="margin:4px 0 16px">Route and auditor</h2>' +
+      '<div class="field"><label for="s-route">Route name</label><input type="text" id="s-route" data-s="route" autocomplete="off" autocapitalize="characters" value="' + esc(state.route) + '"></div>' +
+      '<div class="row2" style="margin-top:16px"><div class="field"><label for="s-date">Report date</label><input type="date" id="s-date" data-s="date" value="' + esc(state.date) + '"></div>' +
+      '<div class="field"><label for="s-phone">Auditor phone</label><input type="tel" id="s-phone" data-s="auditorPhone" inputmode="numeric" autocomplete="off" value="' + esc(state.auditorPhone) + '"></div></div>' +
+      '<div class="field"><label for="s-auditor">Internal auditor name</label><input type="text" id="s-auditor" data-s="auditor" autocomplete="off" autocapitalize="characters" value="' + esc(state.auditor) + '"></div></section>';
+    if (!total) {
+      html += '<div class="card empty"><h2>Nothing to report yet</h2><div class="muted">Add clients on the Visit tab. The sheet builds here as you go.</div></div>';
+    } else {
+      html += '<section class="card" style="display:grid;gap:14px"><div class="stats"><div class="stat"><b>' + state.branches.length + "</b><span>Branches</span></div><div class=\"stat\"><b>" + total + "</b><span>Clients met</span></div><div class=\"stat\"><b>" + issues + "</b><span>With issues</span></div></div>" +
+        '<div class="eyebrow">Branch by branch</div>' + branchRowsHtml() +
+        '<div class="eyebrow" style="margin-top:4px">Whole route</div>' +
+        '<button class="btn" data-act="xlsx" data-b="all" style="min-height:54px">' + ICON_DOWN + 'Finish route: full report</button>' +
+        '<div class="btnrow"><button class="btn small outline" data-act="csv" data-b="all">Full CSV</button><button class="btn small outline" data-act="copy" data-b="all">Copy to paste</button></div>' +
+        '<div class="muted">Each report has the same layout as your visit sheet. Use a branch report after each branch day, and the full report when the last branch is done.</div></section>';
+    }
+    var pv = ui.preview || "all", pl = pv === "all" ? state.branches : state.branches.filter(function (x) { return x.id === pv; });
+    if (!pl.length) { pl = state.branches; pv = "all"; }
+    if (state.branches.length > 1) {
+      html += '<div class="branches" role="group" aria-label="Preview"><button class="bchip" data-act="prev" data-id="all" aria-pressed="' + (pv === "all") + '">All branches</button>' +
+        state.branches.map(function (x, i) { return '<button class="bchip" style="--h:' + hueOf(i) + '" data-act="prev" data-id="' + x.id + '" aria-pressed="' + (pv === x.id) + '">' + esc(x.name) + "</button>"; }).join("") + "</div>";
+    }
+    html += paperHtml(pl);
+    html += '<section class="card" style="display:grid;gap:14px"><h2>Data</h2><div class="muted">Entries are stored on this device only. Download a backup before clearing app data or changing phones.</div>' +
+      '<div class="btnrow"><button class="btn small tonal" data-act="backup">Download backup</button><label class="btn small tonal" style="margin:0;color:var(--on-soft)" for="restoreIn">Restore backup</label><input class="hide-file" type="file" id="restoreIn" accept=".json,application/json"></div>';
+    if (ui.resetting) html += '<div class="confirm"><div>Erase the route and every client entry from this device? Your name and phone are kept.</div><div class="btnrow"><button class="btn small danger solid" data-act="reset">Erase everything</button><button class="btn small tonal" data-act="nocfm">Keep</button></div></div>';
+    else html += '<div><button class="btn small danger" data-act="cfmreset">Start new route</button></div>';
+    html += "</section>";
+    app.innerHTML = html;
+    dockHost.innerHTML = "";
+  }
+
+  /* ---------- exports ---------- */
+  function fileBase(list) {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+    var name = (state.route || "ROUTE").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    var br = list && list.length === 1 ? "_" + list[0].name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "") : "";
+    return name + br + "_CLIENT_VISIT_" + p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear();
+  }
+  function toBase64(data) {
+    return new Promise(function (resolve, reject) {
+      var blob = data instanceof Blob ? data : new Blob([data]);
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(",")[1] || ""); };
+      fr.onerror = reject; fr.readAsDataURL(blob);
+    });
+  }
+  function nativePlugins() {
+    var cap = window.Capacitor;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem && cap.Plugins.Share) return cap.Plugins;
+    return null;
+  }
+  function saveFile(filename, data) {
+    if (downloads) {
+      return downloads.save({ filename: filename, data: data }).then(function () { toast("Saved " + filename); }, function (err) {
+        if (err && err.code === "declined") return;
+        toast(err && err.code === "host_unavailable" ? "This app cannot save files. Open the page in a browser." : "Could not save the file.");
+      });
+    }
+    var np = nativePlugins();
+    if (np) {
+      return toBase64(data).then(function (b64) {
+        return np.Filesystem.writeFile({ path: filename, data: b64, directory: "CACHE" });
+      }).then(function (res) {
+        return np.Share.share({ title: filename, url: res.uri, dialogTitle: "Save or send the report" });
+      }).catch(function (err) {
+        if (err && /cancel/i.test(String(err.message || err))) return;
+        toast("Could not save the file.");
+      });
+    }
+    try {
+      var blob = data instanceof Blob ? data : new Blob([data]);
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      toast("Saved " + filename);
+    } catch (e) { toast("Could not save the file. Use Copy to paste."); }
+    return Promise.resolve();
+  }
+  function cmToWidth(cm) { return Math.round(((cm / 2.54 * 96 - 5) / 7) * 100) / 100; }
+  function lineCount(text, cap) {
+    return String(text || "").split("\n").reduce(function (n, p) { return n + Math.max(1, Math.ceil(p.length / cap)); }, 0);
+  }
+  function buildXlsx(list) {
+    list = list || state.branches;
+    var wb = new ExcelJS.Workbook();
+    var sheetName = (state.route || "ROUTE").replace(/[\\\/*?:\[\]]/g, " ").trim().slice(0, 31) || "ROUTE";
+    var ws = wb.addWorksheet(sheetName, { pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    COLCM.forEach(function (cm, i) { ws.getColumn(i + 1).width = cmToWidth(cm); });
+    var thin = { style: "thin", color: { argb: "FF000000" } }, box = { top: thin, left: thin, bottom: thin, right: thin };
+    var TNR = "Times New Roman";
+    function banner(text, height, font, fill) {
+      var r = ws.addRow([text]); r.height = height;
+      ws.mergeCells("A" + r.number + ":G" + r.number);
+      for (var k = 1; k <= 7; k++) {
+        var cell = r.getCell(k); cell.border = box; cell.font = font;
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
+      }
+    }
+    var t = topLines();
+    banner(t[0] + "\n" + t[1], 92.25, { name: "Arial", size: 18, bold: true }, null);
+    list.forEach(function (b, bi) {
+      banner(branchLine(b), 92.25, { name: TNR, size: 24, bold: true }, "FFEEEEEE");
+      if (bi === 0) {
+        var h = ws.addRow(HEAD2); h.height = 79.35;
+        h.eachCell(function (cell) { cell.font = { name: TNR, size: 24, bold: true }; cell.border = box; cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; });
+      }
+      rowsFor(b).forEach(function (vals) {
+        var r = ws.addRow(vals), blank = vals[0] === "", maxL = 1;
+        vals.forEach(function (v, i) { maxL = Math.max(maxL, lineCount(v, CAP[i])); });
+        r.height = blank ? 92.25 : Math.min(409, Math.max(54, maxL * 28 + 8));
+        for (var k = 1; k <= 7; k++) {
+          var cell = r.getCell(k); cell.border = box;
+          cell.font = { name: TNR, size: k === 1 ? 24 : 22, bold: true };
+          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        }
+      });
+    });
+    return wb.xlsx.writeBuffer();
+  }
+  function csvText(list) {
+    list = list || state.branches;
+    function q(v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var t = topLines(), lines = [q(t[0].replace(/ {2,}/g, " ")), q(t[1])];
+    list.forEach(function (b, bi) {
+      lines.push(""); lines.push(q(branchLine(b).replace(/ {2,}/g, " ")));
+      if (bi === 0) lines.push(HEAD2.map(function (x) { return q(x.replace("\n", " ")); }).join(","));
+      rowsFor(b).forEach(function (r) { lines.push(r.map(function (v) { return q(String(v).replace(/\n/g, " ")); }).join(",")); });
+    });
+    return "﻿" + lines.join("\r\n");
+  }
+  function tsvText(list) {
+    list = list || state.branches;
+    var t = topLines(), lines = [t[0].replace(/ {2,}/g, " "), t[1]];
+    function clean(v) { return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " "); }
+    list.forEach(function (b, bi) {
+      lines.push(""); lines.push(branchLine(b).replace(/ {2,}/g, " "));
+      if (bi === 0) lines.push(HEAD2.map(clean).join("\t"));
+      rowsFor(b).forEach(function (r) { lines.push(r.map(clean).join("\t")); });
+    });
+    return lines.join("\n");
+  }
+
+  /* ---------- actions ---------- */
+  function openForm(clientId) {
+    var b = branch(), cl = clientId ? b.clients.find(function (x) { return x.id === clientId; }) : null;
+    ui.draft = cl ? Object.assign({}, cl) : { id: null, company: "", party: "", phone: "", material: "", inbound: "", outbound: "", remarks: "" };
+    ui.editing = true; ui.errors = {}; ui.confirm = null; ui.noFocus = !!cl;
+    if (!ui.pushed) { try { history.pushState({ form: 1 }, ""); ui.pushed = true; } catch (e) { ui.pushed = false; } }
+    render(); window.scrollTo(0, 0);
+  }
+  function endForm() { ui.editing = null; ui.draft = null; ui.confirm = null; ui.errors = {}; render(); window.scrollTo(0, 0); }
+  function closeForm() {
+    if (ui.pushed) { ui.pushed = false; try { history.back(); return; } catch (e) {} }
+    endForm();
+  }
+  window.addEventListener("popstate", function () { if (ui.editing) { ui.pushed = false; endForm(); } });
+
+  function commitClient(goNext) {
+    var d = ui.draft, b = branch();
+    var company = up(d.company), phone = String(d.phone || "").replace(/[^\d+ ]/g, "").trim();
+    ui.errors = {};
+    if (!company) ui.errors.company = "Enter the company name.";
+    var digits = phone.replace(/\D/g, "");
+    if (phone && digits.length < 10) ui.errors.phone = "Phone number needs 10 digits.";
+    if (ui.errors.company || ui.errors.phone) { render(); var first = document.querySelector(".err"); if (first) first.scrollIntoView({ block: "center" }); return; }
+    var rec = { id: d.id || uid(), company: company, party: up(d.party), phone: phone, material: up(d.material), inbound: up(d.inbound), outbound: up(d.outbound), remarks: up(d.remarks) };
+    var wasNew = !d.id;
+    if (d.id) { var i = b.clients.findIndex(function (x) { return x.id === d.id; }); if (i > -1) b.clients[i] = rec; } else b.clients.push(rec);
+    save(); toast("Saved " + rec.company);
+    if (goNext && wasNew) { openForm(null); } else { closeForm(); }
+  }
+
+  document.addEventListener("input", function (ev) {
+    var f = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-f");
+    if (f && ui.draft) {
+      ui.draft[f] = ev.target.value;
+      if (ui.errors[f]) { ui.errors[f] = null; var er = ev.target.parentNode.querySelector(".err"); if (er) er.remove(); }
+      var holder = ev.target.parentNode.querySelector(".chips");
+      if (holder) Array.prototype.forEach.call(holder.children, function (ch) { ch.classList.toggle("on", ch.getAttribute("data-v") === up(ev.target.value)); });
+    }
+  });
+  document.addEventListener("change", function (ev) {
+    var tg = ev.target;
+    if (tg && tg.id === "branchDate") { var cb = branch(); if (cb && tg.value) { cb.date = tg.value; save(); } return; }
+    if (tg && tg.getAttribute && tg.getAttribute("data-s")) {
+      var k = tg.getAttribute("data-s"), v = tg.value;
+      if (k === "route" || k === "auditor") v = up(v);
+      if (k === "date" && !v) v = today();
+      if (k === "auditorPhone") v = v.replace(/[^\d+ ]/g, "").trim();
+      state[k] = v; save(); render(); return;
+    }
+    if (tg && tg.id === "restoreIn" && tg.files && tg.files[0]) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var obj = JSON.parse(rd.result);
+          if (!obj || !Array.isArray(obj.branches)) throw new Error("bad");
+          state = norm(obj); save(); ui.tab = "visit"; render(); toast("Backup restored");
+        } catch (e) { toast("That file is not a Client Visit Log backup."); }
+      };
+      rd.readAsText(tg.files[0]);
+    }
+  });
+
+  document.addEventListener("click", function (ev) {
+    var el = ev.target.closest("[data-act]"); if (!el) return;
+    var act = el.getAttribute("data-act"), id = el.getAttribute("data-id");
+    switch (act) {
+      case "tab": ui.tab = el.getAttribute("data-tab"); ui.confirm = null; ui.resetting = false; render(); window.scrollTo(0, 0); break;
+      case "start": {
+        var r = up(document.getElementById("routeIn").value), bn = up(document.getElementById("branchIn").value);
+        if (!r || !bn) { ui.errors.setup = "Enter both the route name and the first branch."; render(); break; }
+        ui.errors = {}; var nb = { id: uid(), name: bn, date: document.getElementById("branchDateIn").value || today(), clients: [] };
+        state = norm({ route: r, date: today(), auditor: up(document.getElementById("audIn").value), auditorPhone: document.getElementById("audPhoneIn").value.replace(/[^\d+ ]/g, "").trim(), branches: [nb], current: nb.id }); save(); render(); break;
+      }
+      case "sample": { var sm = JSON.parse(JSON.stringify(SAMPLE)); sm.current = sm.branches[0].id; sm.auditor = up(document.getElementById("audIn").value) || state.auditor; sm.auditorPhone = document.getElementById("audPhoneIn").value.trim() || state.auditorPhone; state = norm(sm); save(); render(); break; }
+      case "pick": state.current = id; ui.renaming = false; ui.confirm = null; save(); render(); break;
+      case "addbranch": ui.addingBranch = true; render(); break;
+      case "cancelbranch": ui.addingBranch = false; render(); break;
+      case "savebranch": {
+        var nm = up(document.getElementById("newBranch").value); if (!nm) { document.getElementById("newBranch").focus(); break; }
+        var nbr = { id: uid(), name: nm, date: document.getElementById("newBranchDate").value || today(), clients: [] }; state.branches.push(nbr); state.current = nbr.id; ui.addingBranch = false; save(); render(); break;
+      }
+      case "rename": ui.renaming = true; render(); break;
+      case "cancelrename": ui.renaming = false; render(); break;
+      case "saverename": { var rn = up(document.getElementById("renameIn").value); if (rn) { branch().name = rn; save(); } ui.renaming = false; render(); break; }
+      case "cfmbranch": ui.confirm = "branch"; render(); break;
+      case "delbranch": state.branches = state.branches.filter(function (b) { return b.id !== state.current; }); state.current = state.branches[0] ? state.branches[0].id : null; ui.confirm = null; save(); render(); break;
+      case "nocfm": ui.confirm = null; ui.resetting = false; render(); break;
+      case "add": openForm(null); break;
+      case "edit": openForm(id); break;
+      case "back": closeForm(); break;
+      case "chip": {
+        var kind = el.getAttribute("data-kind"), v = el.getAttribute("data-v");
+        ui.draft[kind] = v; var inp = document.getElementById("f-" + kind); if (inp) inp.value = v;
+        Array.prototype.forEach.call(el.parentNode.children, function (ch) { ch.classList.toggle("on", ch === el); });
+        break;
+      }
+      case "saveclient": commitClient(el.getAttribute("data-next") === "1"); break;
+      case "cfmclient": ui.confirm = "client"; render(); break;
+      case "delclient": { var bb = branch(); bb.clients = bb.clients.filter(function (x) { return x.id !== ui.draft.id; }); save(); toast("Client deleted"); closeForm(); break; }
+      case "improve": {
+        var note = String(ui.draft.remarks || "").replace(/\s+/g, " ").trim();
+        var aiMsg = document.getElementById("aiMsg");
+        if (!note) { aiMsg.textContent = "Write a short note in Remarks first."; break; }
+        var dr = ui.draft;
+        var ask = "You help an internal auditor at VRL Logistics (a transport company) write the REMARKS column of a client visit report. The auditor met a client (a business that sends or receives goods by VRL) and jotted a short note. Rewrite the note as one or two clear, professional, grammatically correct English sentences, in the third person, suitable for a formal audit report. Use only the facts in the note; the context is there only to help you understand it. Do not invent complaints, praise, numbers or promises. Keep it under 35 words. Reply with the sentence only, no quotes and no preface.\n\nContext: company: " + (dr.company || "n/a") + "; material: " + (dr.material || "n/a") + "; inbound: " + (dr.inbound || "n/a") + "; outbound: " + (dr.outbound || "n/a") + "\nAuditor note: " + note;
+        el.disabled = true; aiMsg.textContent = "Writing...";
+        sampleApi(ask, { cache: false, modelTier: "quick" }).then(function (res) {
+          var t = String(res && res.text || "").replace(/^[\s"'“”]+|[\s"'“”]+$/g, "").replace(/\s+/g, " ");
+          if (!t) throw new Error("empty");
+          ui.aiBackup = note; ui.draft.remarks = up(t);
+          var ta = document.getElementById("f-remarks"); if (ta) ta.value = ui.draft.remarks;
+          var ub = document.getElementById("undoBtn"); if (ub) ub.hidden = false;
+          var m = document.getElementById("aiMsg"); if (m) m.textContent = "Check the sentence and edit it if needed.";
+          var ch = document.querySelector('.chips[data-kind="remarks"]'); if (ch) Array.prototype.forEach.call(ch.children, function (x) { x.classList.remove("on"); });
+        }).catch(function (err) {
+          var m = document.getElementById("aiMsg");
+          if (m) m.textContent = err && err.code === "not_granted" ? "Permission was declined. Your note is unchanged." : "Could not rewrite it right now. Your note is unchanged.";
+        }).then(function () { var b2 = document.getElementById("aiBtn"); if (b2) b2.disabled = false; });
+        break;
+      }
+      case "undoai": {
+        ui.draft.remarks = ui.aiBackup || "";
+        var ta2 = document.getElementById("f-remarks"); if (ta2) ta2.value = ui.draft.remarks;
+        el.hidden = true; var m2 = document.getElementById("aiMsg"); if (m2) m2.textContent = "Restored your original note.";
+        break;
+      }
+      case "prev": ui.preview = id; render(); break;
+      case "xlsx": case "csv": case "copy": {
+        var scope = el.getAttribute("data-b") || "all";
+        var list = scope === "all" ? state.branches : state.branches.filter(function (x) { return x.id === scope; });
+        if (!list.some(function (x) { return x.clients.length; })) { toast("Add at least one client first."); break; }
+        if (act === "xlsx") {
+          if (!window.ExcelJS) { toast("Excel builder is not loaded. Use CSV."); break; }
+          buildXlsx(list).then(function (buf) { return saveFile(fileBase(list) + ".xlsx", new Blob([buf])); }, function () { toast("Could not build the Excel file."); });
+        } else if (act === "csv") {
+          saveFile(fileBase(list) + ".csv", csvText(list));
+        } else {
+          var t = tsvText(list), done = function () { toast("Copied. Paste into Excel or Sheets."); };
+          try { navigator.clipboard.writeText(t).then(done, function () { fallbackCopy(t); }); } catch (e) { fallbackCopy(t); }
+        }
+        break;
+      }
+      case "backup": saveFile(fileBase() + "_BACKUP.json", JSON.stringify(state, null, 1)); break;
+      case "cfmreset": ui.resetting = true; render(); break;
+      case "reset": state = norm({ auditor: state.auditor, auditorPhone: state.auditorPhone }); save(); ui = { tab: "visit", editing: null, draft: null, errors: {}, addingBranch: false, renaming: false, confirm: null, resetting: false, pushed: false }; render(); break;
+    }
+  });
+  function fallbackCopy(t) {
+    var ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); toast(ok ? "Copied. Paste into Excel or Sheets." : "Copy was blocked. Use Download CSV.");
+  }
+
+  render();
+  if (window.claude && window.claude.use) {
+    window.claude.use("downloads").then(function (d) { downloads = d || null; }, function () { downloads = null; });
+    window.claude.use("sample").then(function (s) { sampleApi = s || null; if (ui.editing) render(); }, function () { sampleApi = null; });
+  }
+})();
+</script>
+
+</body>
+</html>

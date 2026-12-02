@@ -1,0 +1,11 @@
+{
+  "name": "client-visit-log",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "sync": "node build.js && npx cap sync android",
+    "open": "npx cap open android",
+    "icons": "npx capacitor-assets generate --android"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "appId": "com.auditor.clientvisitlog",
+  "appName": "Client Visit Log",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "backgroundColor": "#F2F4F9"
+}
