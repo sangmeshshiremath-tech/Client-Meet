@@ -391,7 +391,6 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     }).join("") + "</div>";
   }
   function aiRowHtml() {
-    if (!sampleApi) return "";
     return '<div class="ai-row"><button type="button" class="btn small outline" id="aiBtn" data-act="improve">Improve wording</button><button type="button" class="btn small tonal" id="undoBtn" data-act="undoai" hidden>Undo</button><span class="muted" id="aiMsg">Type a short note, then tap to turn it into a proper sentence.</span></div>';
   }
 
@@ -603,6 +602,58 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     return lines.join("\n");
   }
 
+  /* ---------- built-in wording helper (works offline) ---------- */
+  function improveLocal(raw) {
+    var s = " " + String(raw || "").toLowerCase().replace(/[^a-z0-9&%\s,.;:'\/-]/g, " ").replace(/\s+/g, " ") + " ";
+    var wordCount = s.trim().split(" ").filter(Boolean).length;
+    var neg = {};
+    s = s.replace(/\b(?:no|nil|without|zero|nothing)\s+(?:any\s+)?(damage|damages|damaged|shortage|shortages|short|delay|delays|delayed|issue|issues|problem|problems|complaint|complaints|claim|claims)\b/g, function (m, w) {
+      neg[/^dam/.test(w) ? "damage" : /^short/.test(w) ? "shortage" : /^delay/.test(w) ? "delay" : /^claim/.test(w) ? "claim" : "issue"] = 1; return " ";
+    });
+    var unhappy = /\b(not|never)\s+(satisfied|happy|good|ok|okay)\b|\bunhappy\b|\bdissatisfied\b|\bangry\b|\bupset\b/.test(s);
+    s = s.replace(/\b(not|never)\s+(satisfied|happy|good|ok|okay)\b/g, " ");
+    var POS = "good|ok|okay|fine|satisfied|satisfactory|happy|reasonable|competitive|acceptable|great|excellent|smooth|fast|quick|prompt|timely";
+    var happy = new RegExp("\\b(" + POS + "|satisfy|pleased|well)\\b").test(s);
+    var topics = [
+      { re: "rate|rates|price|prices|pricing|costly|expensive|charges|freight", issue: function () { return /\b(high|costly|expensive|hike|more)\b/.test(s) ? "HIGH RATES" : "RATES"; }, good: "THE RATES ARE ACCEPTABLE" },
+      { re: "delay|delays|delayed|late|slow|tat", issue: function () { return "DELAYS IN DELIVERY"; }, good: null },
+      { re: "delivery|deliveries|transit", issue: null, good: "DELIVERY TIME IS SATISFACTORY" },
+      { re: "damage|damages|damaged|broken|breakage", issue: function () { return "DAMAGE TO THE MATERIAL"; }, good: null },
+      { re: "shortage|shortages|short|missing|lost", issue: function () { return "SHORTAGE OF THE MATERIAL"; }, good: null },
+      { re: "payment|payments|billing|bill|bills|credit|outstanding", issue: function () { return "PAYMENT AND BILLING"; }, good: "PAYMENT AND BILLING ARE SMOOTH" },
+      { re: "pickup|pick up|collection", issue: function () { return "PICKUP SERVICE"; }, good: "THE PICKUP SERVICE IS SATISFACTORY" },
+      { re: "claim|claims|settlement", issue: function () { return "CLAIM SETTLEMENT"; }, good: null },
+      { re: "staff|behaviour|behavior|response|support|communication|rude", issue: function () { return "STAFF RESPONSE"; }, good: "STAFF RESPONSE IS GOOD" }
+    ];
+    var issues = [], goods = [];
+    topics.forEach(function (t) {
+      if (!new RegExp("\\b(" + t.re + ")\\b").test(s)) return;
+      var FILL = "(?:(?:is|are|was|were|very|quite|also|too|looks|seems|feels|bit|so)\\s+){0,2}";
+      var near = new RegExp("\\b(" + t.re + ")\\s+" + FILL + "(" + POS + ")\\b|\\b(" + POS + ")\\s+" + FILL + "(" + t.re + ")\\b").test(s);
+      if (near) { if (t.good) goods.push(t.good); }
+      else if (t.issue) issues.push(t.issue());
+    });
+    var nos = [];
+    if (neg.damage) nos.push("DAMAGE"); if (neg.shortage) nos.push("SHORTAGE"); if (neg.delay) nos.push("DELAYS"); if (neg.claim) nos.push("CLAIMS");
+    function join(a, w) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " " + w + " " + a[a.length - 1]; }
+    var s1 = "";
+    if (issues.length) {
+      s1 = "THE PARTY RAISED CONCERNS REGARDING " + join(issues, "AND");
+      if (happy || neg.issue || goods.length) s1 += ", BUT IS OTHERWISE SATISFIED WITH OUR SERVICE";
+    } else if (unhappy) s1 = "THE PARTY IS NOT SATISFIED WITH OUR SERVICE";
+    else if (happy || neg.issue || nos.length || goods.length) s1 = "THE PARTY IS SATISFIED WITH OUR SERVICE";
+    var clauses = [];
+    if (goods.length) clauses.push("NOTED THAT " + join(goods, "AND"));
+    if (nos.length) clauses.push("REPORTED NO " + join(nos, "OR"));
+    if (s1 && clauses.length) s1 += " AND " + clauses.join(" AND ");
+    var explained = /\b(explain|explained|informed|told|briefed)\b/.test(s) ? "OUR SERVICES WERE EXPLAINED TO THE PARTY." : "";
+    if (!s1 && !explained) {
+      if (wordCount >= 6) { var c = String(raw).replace(/\s+/g, " ").trim(); c = c.charAt(0).toUpperCase() + c.slice(1); return (/[.!?]$/.test(c) ? c : c + ".").toUpperCase(); }
+      return "";
+    }
+    return (s1 ? s1 + "." : "") + (s1 && explained ? " " : "") + explained;
+  }
+
   /* ---------- actions ---------- */
   function openForm(clientId) {
     var b = branch(), cl = clientId ? b.clients.find(function (x) { return x.id === clientId; }) : null;
@@ -707,19 +758,27 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
         var aiMsg = document.getElementById("aiMsg");
         if (!note) { aiMsg.textContent = "Write a short note in Remarks first."; break; }
         var dr = ui.draft;
-        var ask = "You help an internal auditor at VRL Logistics (a transport company) write the REMARKS column of a client visit report. The auditor met a client (a business that sends or receives goods by VRL) and jotted a short note. Rewrite the note as one or two clear, professional, grammatically correct English sentences, in the third person, suitable for a formal audit report. Use only the facts in the note; the context is there only to help you understand it. Do not invent complaints, praise, numbers or promises. Keep it under 35 words. Reply with the sentence only, no quotes and no preface.\n\nContext: company: " + (dr.company || "n/a") + "; material: " + (dr.material || "n/a") + "; inbound: " + (dr.inbound || "n/a") + "; outbound: " + (dr.outbound || "n/a") + "\nAuditor note: " + note;
-        el.disabled = true; aiMsg.textContent = "Writing...";
-        sampleApi(ask, { cache: false, modelTier: "quick" }).then(function (res) {
-          var t = String(res && res.text || "").replace(/^[\s"'“”]+|[\s"'“”]+$/g, "").replace(/\s+/g, " ");
-          if (!t) throw new Error("empty");
+        var applyText = function (t, msg) {
           ui.aiBackup = note; ui.draft.remarks = up(t);
           var ta = document.getElementById("f-remarks"); if (ta) ta.value = ui.draft.remarks;
           var ub = document.getElementById("undoBtn"); if (ub) ub.hidden = false;
-          var m = document.getElementById("aiMsg"); if (m) m.textContent = "Check the sentence and edit it if needed.";
+          var m = document.getElementById("aiMsg"); if (m) m.textContent = msg;
           var ch = document.querySelector('.chips[data-kind="remarks"]'); if (ch) Array.prototype.forEach.call(ch.children, function (x) { x.classList.remove("on"); });
-        }).catch(function (err) {
-          var m = document.getElementById("aiMsg");
-          if (m) m.textContent = err && err.code === "not_granted" ? "Permission was declined. Your note is unchanged." : "Could not rewrite it right now. Your note is unchanged.";
+        };
+        var useLocal = function (msg) {
+          var t = improveLocal(note);
+          if (!t) { var m = document.getElementById("aiMsg"); if (m) m.textContent = "Add a few words such as rate, delay, damage, shortage or satisfied, then try again."; return; }
+          applyText(t, msg || "Wording improved. Check it and edit if needed.");
+        };
+        if (!sampleApi) { useLocal(); break; }
+        var ask = "You help an internal auditor at VRL Logistics (a transport company) write the REMARKS column of a client visit report. The auditor met a client (a business that sends or receives goods by VRL) and jotted a short note. Rewrite the note as one or two clear, professional, grammatically correct English sentences, in the third person, suitable for a formal audit report. Use only the facts in the note; the context is there only to help you understand it. Do not invent complaints, praise, numbers or promises. Keep it under 35 words. Reply with the sentence only, no quotes and no preface.\n\nContext: company: " + (dr.company || "n/a") + "; material: " + (dr.material || "n/a") + "; inbound: " + (dr.inbound || "n/a") + "; outbound: " + (dr.outbound || "n/a") + "\nAuditor note: " + note;
+        el.disabled = true; aiMsg.textContent = "Writing...";
+        sampleApi(ask, { cache: false, modelTier: "quick" }).then(function (res) {
+          var t = String(res && res.text || "").replace(/^[\s"'\u201c\u201d]+|[\s"'\u201c\u201d]+$/g, "").replace(/\s+/g, " ");
+          if (!t) throw new Error("empty");
+          applyText(t, "Check the sentence and edit it if needed.");
+        }).catch(function () {
+          useLocal("Claude was not available, so the built-in wording was used. Check it and edit if needed.");
         }).then(function () { var b2 = document.getElementById("aiBtn"); if (b2) b2.disabled = false; });
         break;
       }
