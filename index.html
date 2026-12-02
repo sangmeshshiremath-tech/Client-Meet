@@ -201,6 +201,8 @@ table.paper td:first-child { padding-left: 2px; padding-right: 2px; overflow-wra
 .brinfo { display: grid; min-width: 0; }
 .brinfo b { text-transform: uppercase; overflow-wrap: anywhere; }
 .brinfo span { font-size: 13px; color: var(--muted); }
+.updatebanner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #12b072, #0b8060); box-shadow: 0 6px 16px rgba(11, 128, 96, .35); }
+.updatebanner div > div { font-size: 13px; opacity: .92; }
 .empty { text-align: center; padding: 32px 16px; display: grid; gap: 8px; justify-items: center; }
 .confirm { background: var(--danger-bg); color: var(--ink); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 60; max-width: calc(100% - 32px); box-shadow: var(--shadow-fab); }
@@ -243,6 +245,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
 <script>
 (function () {
   var KEY = "client-visit-log-v1";
+  var APP_VERSION = "1.4.0"; /*@version:1.4.0*/
   var TARGET = 10;
   var PRESETS = {
     material: ["AUTO PARTS", "AGRICULTURE EQUIPMENTS", "ELECTRICALS", "ELECTRONICS", "MEDICINE", "STATIONERY GOODS", "GARMENTS", "MACHINERY ITEMS", "GENERAL ITEMS", "SPORTS ITEMS"],
@@ -315,6 +318,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     document.getElementById("barSub").textContent = state.route || "Internal audit";
     if (ui.tab === "visit") { tv.setAttribute("aria-current", "page"); tr.removeAttribute("aria-current"); } else { tr.setAttribute("aria-current", "page"); tv.removeAttribute("aria-current"); }
     if (ui.tab === "report") renderReport(); else renderVisit();
+    if (ui.update) app.insertAdjacentHTML("afterbegin", updateBannerHtml());
   }
 
   function renderVisit() {
@@ -483,6 +487,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     html += paperHtml(pl);
     html += '<section class="card" style="display:grid;gap:14px"><h2>Data</h2><div class="muted">Entries are stored on this device only. Download a backup before clearing app data or changing phones.</div>' +
       '<div class="btnrow"><button class="btn small tonal" data-act="backup">Download backup</button><label class="btn small tonal" style="margin:0;color:var(--on-soft)" for="restoreIn">Restore backup</label><input class="hide-file" type="file" id="restoreIn" accept=".json,application/json"></div>';
+    if (canUpdate()) html += '<div class="btnrow" style="align-items:center"><button class="btn small outline" data-act="checkupdate">Check for updates</button><span class="muted">Version ' + APP_VERSION + "</span></div>";
     if (ui.resetting) html += '<div class="confirm"><div>Erase the route and every client entry from this device? Your name and phone are kept.</div><div class="btnrow"><button class="btn small danger solid" data-act="reset">Erase everything</button><button class="btn small tonal" data-act="nocfm">Keep</button></div></div>';
     else html += '<div><button class="btn small danger" data-act="cfmreset">Start new route</button></div>';
     html += "</section>";
@@ -654,6 +659,27 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     return (s1 ? s1 + "." : "") + (s1 && explained ? " " : "") + explained;
   }
 
+  /* ---------- in-app updates (web version only) ---------- */
+  function canUpdate() { return /^https?:$/.test(location.protocol) && !window.claude && !nativePlugins(); }
+  function checkUpdate(manual) {
+    if (!canUpdate()) return;
+    if (manual) toast("Checking for updates...");
+    fetch("index.html?v=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = /\/\*@version:([\d.]+)\*\//.exec(t), nv = m && m[1];
+      if (nv && nv !== APP_VERSION) { ui.update = nv; render(); if (manual) toast("New version " + nv + " is ready."); }
+      else if (manual) toast("You already have the latest version (" + APP_VERSION + ").");
+    }).catch(function () { if (manual) toast("Could not check. Connect to the internet and try again."); });
+  }
+  function applyUpdate() {
+    toast("Updating...");
+    var jobs = [];
+    try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + "?u=" + Date.now()); });
+  }
+  function updateBannerHtml() {
+    return '<section class="updatebanner"><div><b>New version ' + esc(ui.update) + ' is ready</b><div>Your saved entries stay safe.</div></div><button class="btn small" style="background:#fff;color:#1c3f9e;box-shadow:none" data-act="doupdate">Update now</button></section>';
+  }
   /* ---------- actions ---------- */
   function openForm(clientId) {
     var b = branch(), cl = clientId ? b.clients.find(function (x) { return x.id === clientId; }) : null;
@@ -789,6 +815,8 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
         break;
       }
       case "prev": ui.preview = id; render(); break;
+      case "checkupdate": checkUpdate(true); break;
+      case "doupdate": applyUpdate(); break;
       case "xlsx": case "csv": case "copy": {
         var scope = el.getAttribute("data-b") || "all";
         var list = scope === "all" ? state.branches : state.branches.filter(function (x) { return x.id === scope; });
@@ -816,6 +844,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
   }
 
   render();
+  setTimeout(function () { checkUpdate(false); }, 3000);
   if (window.claude && window.claude.use) {
     window.claude.use("downloads").then(function (d) { downloads = d || null; }, function () { downloads = null; });
     window.claude.use("sample").then(function (s) { sampleApi = s || null; if (ui.editing) render(); }, function () { sampleApi = null; });
