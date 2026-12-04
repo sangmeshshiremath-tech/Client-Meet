@@ -93,7 +93,7 @@ label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; c
 input[type=text], input[type=tel], input[type=date], textarea {
   width: 100%; background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 52px; color: var(--ink);
 }
-textarea { resize: vertical; min-height: 80px; }
+textarea { resize: vertical; min-height: 64px; }
 input:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
 .field { display: grid; min-width: 0; }
 .field + .field { margin-top: 16px; }
@@ -203,6 +203,17 @@ table.paper td:first-child { padding-left: 2px; padding-right: 2px; overflow-wra
 .brinfo span { font-size: 13px; color: var(--muted); }
 .updatebanner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #12b072, #0b8060); box-shadow: 0 6px 16px rgba(11, 128, 96, .35); }
 .updatebanner div > div { font-size: 13px; opacity: .92; }
+.dd { margin-top: 10px; }
+.ddbtn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary); font-weight: 600; font-size: 15px; }
+.ddbtn:active { background: var(--primary-soft); }
+.ddbtn svg { width: 22px; height: 22px; transition: transform .15s; }
+.ddbtn[aria-expanded="true"] { background: var(--primary-soft); color: var(--on-soft); }
+.ddbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ddlist { margin-top: 8px; max-height: 260px; overflow-y: auto; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); overscroll-behavior: contain; }
+.ddlist .chips { display: block; margin: 0; }
+.ddlist .chip { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 14px; min-height: 46px; font-size: 14px; background: transparent; }
+.ddlist .chip:last-child { border-bottom: 0; }
+.ddlist .chip.on { background: var(--primary-soft); }
 .empty { text-align: center; padding: 32px 16px; display: grid; gap: 8px; justify-items: center; }
 .confirm { background: var(--danger-bg); color: var(--ink); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 60; max-width: calc(100% - 32px); box-shadow: var(--shadow-fab); }
@@ -245,13 +256,17 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
 <script>
 (function () {
   var KEY = "client-visit-log-v1";
-  var APP_VERSION = "1.4.0"; /*@version:1.4.0*/
+  var APP_VERSION = "1.5.0"; /*@version:1.5.0*/
   var TARGET = 10;
   var PRESETS = {
-    material: ["AUTO PARTS", "AGRICULTURE EQUIPMENTS", "ELECTRICALS", "ELECTRONICS", "MEDICINE", "STATIONERY GOODS", "GARMENTS", "MACHINERY ITEMS", "GENERAL ITEMS", "SPORTS ITEMS"],
-    inbound: ["ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL", "NORTH INDIA TRANSPORT : VRL, LOCAL", "GUJARAT TRANSPORT : VRL", "DELHI, BENGALORE TRANSPORT : VRL", "MUMBAI, DELHI TRANSPORT : VRL, LOCAL"],
-    outbound: ["RETAILS", "LOCAL", "NIL", "ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL"],
-    remarks: ["SATISFIED WITH OUR SERVICE", "SATISFIED WITH OUR SERVICE AND EXPLAINED ABOUT OUR SERVICE THAT DELIVERED THE MATERIAL AT THE PARTY END WITHOUT ANY DAMAGE AND SHORTAGE.", "PARTY SATISFIED WITH OUR SERVICE", "RATE ISSUES & DELAY SERVICES ISSUES OTHERWISE HAPPY", "PARTY HAS ISSUES REGARDING RATE"]
+    material: ["AUTO PARTS", "AGRICULTURE EQUIPMENTS", "ELECTRICALS", "ELECTRONICS", "MEDICINE", "STATIONERY GOODS", "GARMENTS", "MACHINERY ITEMS", "GENERAL ITEMS", "SPORTS ITEMS",
+      "HARDWARE ITEMS", "PLUMBING ITEMS", "PAINTS & CHEMICALS", "FURNITURE", "MOBILE & ACCESSORIES", "HOME APPLIANCES", "TEXTILES & CLOTH", "FOOTWEAR", "TOYS & GIFT ITEMS", "FERTILIZERS", "SEEDS & PESTICIDES", "PIPES & FITTINGS", "BATTERIES", "TYRES & TUBES", "SPARE PARTS", "GROCERY ITEMS", "COSMETICS", "BOOKS & PAPER", "PLASTIC ITEMS", "ELECTRICAL WIRES & CABLES"],
+    inbound: ["ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL", "NORTH INDIA TRANSPORT : VRL, LOCAL", "GUJARAT TRANSPORT : VRL", "DELHI, BENGALORE TRANSPORT : VRL", "MUMBAI, DELHI TRANSPORT : VRL, LOCAL",
+      "KARNATAKA TRANSPORT : VRL, LOCAL", "MAHARASHTRA TRANSPORT : VRL, LOCAL", "WEST INDIA TRANSPORT : VRL, LOCAL", "EAST INDIA TRANSPORT : VRL, LOCAL", "PUNJAB, DELHI TRANSPORT : VRL, LOCAL", "PUNE, MUMBAI TRANSPORT : VRL", "HYDERABAD TRANSPORT : VRL, LOCAL", "TAMIL NADU, KERALA TRANSPORT : VRL", "LOCAL TRANSPORT ONLY", "NIL"],
+    outbound: ["RETAILS", "LOCAL", "NIL", "ALL OVER INDIA TRANSPORT ; VRL & LOCAL", "SOUTH INDIA TRANSPORT : VRL, LOCAL",
+      "SOUTH INDIA TRANSPORT : VRL", "NORTH INDIA TRANSPORT : VRL, LOCAL", "KARNATAKA TRANSPORT : VRL, LOCAL", "MAHARASHTRA TRANSPORT : VRL, LOCAL", "GUJARAT TRANSPORT : VRL", "BENGALORE, HYDERABAD TRANSPORT : VRL", "MUMBAI, PUNE TRANSPORT : VRL, LOCAL", "WHOLESALE", "LOCAL AND RETAILS"],
+    remarks: ["SATISFIED WITH OUR SERVICE", "SATISFIED WITH OUR SERVICE AND EXPLAINED ABOUT OUR SERVICE THAT DELIVERED THE MATERIAL AT THE PARTY END WITHOUT ANY DAMAGE AND SHORTAGE.", "PARTY SATISFIED WITH OUR SERVICE", "RATE ISSUES & DELAY SERVICES ISSUES OTHERWISE HAPPY", "PARTY HAS ISSUES REGARDING RATE",
+      "SATISFIED WITH OUR SERVICE AND HAS NO COMPLAINTS", "PARTY IS HAPPY WITH DELIVERY TIME AND CARE OF THE MATERIAL", "PARTY HAS ISSUES REGARDING DELAY IN DELIVERY", "PARTY HAS ISSUES REGARDING DAMAGE", "PARTY HAS ISSUES REGARDING SHORTAGE", "PARTY RAISED PAYMENT AND BILLING ISSUES", "PARTY REQUESTED BETTER RATES", "PARTY REQUESTED FASTER DELIVERY", "PARTY REQUESTED DOOR DELIVERY SERVICE", "OUR SERVICES WERE EXPLAINED TO THE PARTY", "PARTY IS USING OTHER TRANSPORTS ALSO"]
   };
   var ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -389,10 +404,13 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     PRESETS[kind].concat(used).forEach(function (v) { var k = up(v); if (k && !seen[k]) { seen[k] = 1; out.push(k); } });
     return out;
   }
+  var ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   function chipsHtml(kind) {
-    return '<div class="chips" data-kind="' + kind + '">' + chipValues(kind).map(function (v) {
-      return '<button type="button" class="chip' + (up(ui.draft[kind]) === v ? " on" : "") + '" data-act="chip" data-kind="' + kind + '" data-v="' + esc(v) + '">' + esc(v) + "</button>";
-    }).join("") + "</div>";
+    var vals = chipValues(kind);
+    return '<div class="dd"><button type="button" class="ddbtn" data-act="dd" aria-expanded="false" aria-controls="dd-' + kind + '"><span>Choose from list (' + vals.length + ')</span>' + ICON_CHEV + '</button>' +
+      '<div class="ddlist" id="dd-' + kind + '" hidden><div class="chips" data-kind="' + kind + '">' + vals.map(function (v) {
+        return '<button type="button" class="chip' + (up(ui.draft[kind]) === v ? " on" : "") + '" data-act="chip" data-kind="' + kind + '" data-v="' + esc(v) + '">' + esc(v) + "</button>";
+      }).join("") + "</div></div></div>";
   }
   function aiRowHtml() {
     return '<div class="ai-row"><button type="button" class="btn small outline" id="aiBtn" data-act="improve">Improve wording</button><button type="button" class="btn small tonal" id="undoBtn" data-act="undoai" hidden>Undo</button><span class="muted" id="aiMsg">Type a short note, then tap to turn it into a proper sentence.</span></div>';
@@ -774,6 +792,14 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
         var kind = el.getAttribute("data-kind"), v = el.getAttribute("data-v");
         ui.draft[kind] = v; var inp = document.getElementById("f-" + kind); if (inp) inp.value = v;
         Array.prototype.forEach.call(el.parentNode.children, function (ch) { ch.classList.toggle("on", ch === el); });
+        var ddl = el.closest(".ddlist");
+        if (ddl) { ddl.hidden = true; var ddb = ddl.parentNode.querySelector(".ddbtn"); if (ddb) ddb.setAttribute("aria-expanded", "false"); }
+        break;
+      }
+      case "dd": {
+        var list = el.parentNode.querySelector(".ddlist"), wasOpen = !list.hidden;
+        document.querySelectorAll(".ddlist").forEach(function (l) { l.hidden = true; var bt = l.parentNode.querySelector(".ddbtn"); if (bt) bt.setAttribute("aria-expanded", "false"); });
+        if (!wasOpen) { list.hidden = false; el.setAttribute("aria-expanded", "true"); try { list.scrollIntoView({ block: "nearest" }); } catch (e) {} }
         break;
       }
       case "saveclient": commitClient(el.getAttribute("data-next") === "1"); break;
