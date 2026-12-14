@@ -256,7 +256,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
 <script>
 (function () {
   var KEY = "client-visit-log-v1";
-  var APP_VERSION = "1.5.0"; /*@version:1.5.0*/
+  var APP_VERSION = "1.6.0"; /*@version:1.6.0*/
   var TARGET = 10;
   var PRESETS = {
     material: ["AUTO PARTS", "AGRICULTURE EQUIPMENTS", "ELECTRICALS", "ELECTRONICS", "MEDICINE", "STATIONERY GOODS", "GARMENTS", "MACHINERY ITEMS", "GENERAL ITEMS", "SPORTS ITEMS",
@@ -372,8 +372,8 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     html += '<div class="meter' + (n >= TARGET ? " done" : "") + '" aria-hidden="true">';
     for (var i = 0; i < TARGET; i++) html += '<i class="' + (i < n ? "f" : "") + '"></i>';
     html += '</div><div class="count">' + n + " of " + TARGET + " clients met" + (n >= TARGET ? " · target reached" : "") + "</div>";
-    html += '<div class="exportbox' + (n >= TARGET ? " ready" : "") + '">' + (n >= TARGET ? '<div class="eyebrow ok">Branch complete. Download the report and send it.</div>' : "") +
-      '<div class="btnrow"><button class="btn small" data-act="xlsx" data-b="' + b.id + '"' + (n ? "" : " disabled") + ">" + ICON_DOWN + 'This branch report</button><button class="btn small outline" data-act="xlsx" data-b="all"' + (n ? "" : " disabled") + ">Finish route: full report</button></div></div>";
+    html += '<div class="exportbox' + (n >= TARGET ? " ready" : "") + '">' + (n >= TARGET ? '<div class="eyebrow ok">Branch complete with 10 clients. Download the report and send it, then start the next branch.</div>' : "") +
+      '<div class="btnrow"><button class="btn small" data-act="xlsx" data-b="' + b.id + '"' + (n ? "" : " disabled") + ">" + ICON_DOWN + 'This branch report</button><button class="btn small outline" data-act="xlsx" data-b="all"' + (n ? "" : " disabled") + ">Finish route: full report</button></div>" + (n >= TARGET ? '<div class="btnrow"><button class="btn small tonal" data-act="nextbranch">Start next branch</button><button class="btn small outline" data-act="add">Add an extra client</button></div>' : "") + "</div>";
     if (ui.confirm === "branch") {
       html += '<div class="confirm"><div>Remove ' + esc(b.name) + " and its " + n + ' clients?</div><div class="btnrow"><button class="btn small danger solid" data-act="delbranch">Remove</button><button class="btn small tonal" data-act="nocfm">Keep</button></div></div>';
     } else if (!ui.renaming) {
@@ -393,7 +393,9 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
       html += "</ul>";
     }
     app.innerHTML = html;
-    dockHost.innerHTML = '<button class="fab" data-act="add">' + ICON_PLUS + "Add client " + (n + 1) + "</button>";
+    dockHost.innerHTML = n >= TARGET
+      ? '<button class="fab" data-act="nextbranch">' + ICON_PLUS + "Start next branch</button>"
+      : '<button class="fab" data-act="add">' + ICON_PLUS + "Add client " + (n + 1) + "</button>";
     if (ui.addingBranch) { var el = document.getElementById("newBranch"); if (el) el.focus(); }
     if (ui.renaming) { var r = document.getElementById("renameIn"); if (r) r.focus(); }
   }
@@ -417,7 +419,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
   }
 
   function renderForm() {
-    var d = ui.draft, e = ui.errors;
+    var d = ui.draft, e = ui.errors, bb = branch();
     var html = '<section class="card">' +
       '<div class="field"><label class="req" for="f-company">Company name</label><input type="text" id="f-company" data-f="company" autocomplete="off" autocapitalize="characters" value="' + esc(d.company) + '">' + (e.company ? '<div class="err">' + esc(e.company) + "</div>" : "") + "</div>" +
       '<div class="row2" style="margin-top:16px"><div class="field"><label for="f-party">Party name</label><input type="text" id="f-party" data-f="party" autocomplete="off" autocapitalize="characters" value="' + esc(d.party) + '"></div>' +
@@ -435,7 +437,9 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     app.innerHTML = html;
     dockHost.innerHTML = d.id
       ? '<div class="dock"><div class="dock-in"><button class="btn main" data-act="saveclient" data-next="0">' + ICON_CHECK + "Save changes</button></div></div>"
-      : '<div class="dock"><div class="dock-in"><button class="btn tonal" data-act="saveclient" data-next="0">Save</button><button class="btn main" data-act="saveclient" data-next="1">Save &amp; next ' + ICON_PLUS + "</button></div></div>";
+      : (bb.clients.length + 1 >= TARGET)
+        ? '<div class="dock"><div class="dock-in"><button class="btn main" data-act="saveclient" data-next="0">' + ICON_CHECK + "Save and finish branch</button></div></div>"
+        : '<div class="dock"><div class="dock-in"><button class="btn tonal" data-act="saveclient" data-next="0">Save</button><button class="btn main" data-act="saveclient" data-next="1">Save &amp; next ' + ICON_PLUS + "</button></div></div>";
     if (!d.id && !d.company && !ui.noFocus) { var f = document.getElementById("f-company"); if (f) f.focus(); }
   }
 
@@ -725,7 +729,8 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
     var wasNew = !d.id;
     if (d.id) { var i = b.clients.findIndex(function (x) { return x.id === d.id; }); if (i > -1) b.clients[i] = rec; } else b.clients.push(rec);
     save(); toast("Saved " + rec.company);
-    if (goNext && wasNew) { openForm(null); } else { closeForm(); }
+    if (goNext && wasNew && b.clients.length < TARGET) { openForm(null); }
+    else { if (wasNew && b.clients.length === TARGET) toast("Branch complete: " + TARGET + " clients. Download the report, then start the next branch."); closeForm(); }
   }
 
   document.addEventListener("input", function (ev) {
@@ -774,6 +779,7 @@ if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNat
       case "sample": { var sm = JSON.parse(JSON.stringify(SAMPLE)); sm.current = sm.branches[0].id; sm.auditor = up(document.getElementById("audIn").value) || state.auditor; sm.auditorPhone = document.getElementById("audPhoneIn").value.trim() || state.auditorPhone; state = norm(sm); save(); render(); break; }
       case "pick": state.current = id; ui.renaming = false; ui.confirm = null; save(); render(); break;
       case "addbranch": ui.addingBranch = true; render(); break;
+      case "nextbranch": ui.addingBranch = true; ui.tab = "visit"; render(); window.scrollTo(0, 0); break;
       case "cancelbranch": ui.addingBranch = false; render(); break;
       case "savebranch": {
         var nm = up(document.getElementById("newBranch").value); if (!nm) { document.getElementById("newBranch").focus(); break; }
